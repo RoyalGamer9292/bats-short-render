@@ -1,0 +1,644 @@
+{
+ "frames": 1170,
+ "cuts": [
+  240,
+  390,
+  540,
+  690
+ ],
+ "dissolves": [],
+ "views": [
+  0,
+  45,
+  90,
+  135,
+  180,
+  225,
+  270,
+  300,
+  330,
+  390,
+  450,
+  510,
+  570,
+  600,
+  630,
+  690,
+  750,
+  810,
+  870,
+  930,
+  990,
+  1020,
+  1050,
+  1110
+ ],
+ "groups": [
+  3,
+  3,
+  2,
+  3,
+  3,
+  3,
+  3,
+  3,
+  3,
+  3,
+  3,
+  3,
+  3,
+  3,
+  3,
+  3,
+  2,
+  3,
+  3,
+  3,
+  3,
+  3,
+  3,
+  3,
+  3,
+  2,
+  3,
+  3,
+  3,
+  3,
+  3,
+  3,
+  3,
+  3,
+  3,
+  3,
+  3,
+  3,
+  2
+ ],
+ "words": [
+  {
+   "word": "At",
+   "from": 0.0,
+   "to": 0.22
+  },
+  {
+   "word": "dusk,",
+   "from": 0.22,
+   "to": 0.44
+  },
+  {
+   "word": "this",
+   "from": 0.44,
+   "to": 0.76
+  },
+  {
+   "word": "little",
+   "from": 0.76,
+   "to": 0.94
+  },
+  {
+   "word": "bat",
+   "from": 0.94,
+   "to": 1.16
+  },
+  {
+   "word": "was",
+   "from": 1.16,
+   "to": 1.34
+  },
+  {
+   "word": "already",
+   "from": 1.34,
+   "to": 1.62
+  },
+  {
+   "word": "trapped,",
+   "from": 1.62,
+   "to": 1.96
+  },
+  {
+   "word": "tangled",
+   "from": 2.44,
+   "to": 2.62
+  },
+  {
+   "word": "in",
+   "from": 2.62,
+   "to": 2.9
+  },
+  {
+   "word": "a",
+   "from": 2.9,
+   "to": 2.94
+  },
+  {
+   "word": "backyard",
+   "from": 2.94,
+   "to": 3.18
+  },
+  {
+   "word": "golf",
+   "from": 3.18,
+   "to": 3.6
+  },
+  {
+   "word": "net.",
+   "from": 3.6,
+   "to": 3.9
+  },
+  {
+   "word": "And",
+   "from": 4.12,
+   "to": 4.16
+  },
+  {
+   "word": "it",
+   "from": 4.16,
+   "to": 4.24
+  },
+  {
+   "word": "was",
+   "from": 4.24,
+   "to": 4.32
+  },
+  {
+   "word": "not",
+   "from": 4.32,
+   "to": 4.5
+  },
+  {
+   "word": "alone.",
+   "from": 4.5,
+   "to": 4.78
+  },
+  {
+   "word": "Night",
+   "from": 5.38,
+   "to": 5.52
+  },
+  {
+   "word": "after",
+   "from": 5.52,
+   "to": 5.66
+  },
+  {
+   "word": "night,",
+   "from": 5.66,
+   "to": 5.98
+  },
+  {
+   "word": "more",
+   "from": 5.98,
+   "to": 6.22
+  },
+  {
+   "word": "bats",
+   "from": 6.22,
+   "to": 6.46
+  },
+  {
+   "word": "hit",
+   "from": 6.46,
+   "to": 6.76
+  },
+  {
+   "word": "the",
+   "from": 6.76,
+   "to": 6.88
+  },
+  {
+   "word": "same",
+   "from": 6.88,
+   "to": 7.06
+  },
+  {
+   "word": "net.",
+   "from": 7.06,
+   "to": 7.36
+  },
+  {
+   "word": "Why?",
+   "from": 8.02,
+   "to": 8.18
+  },
+  {
+   "word": "The",
+   "from": 8.3,
+   "to": 8.4
+  },
+  {
+   "word": "mesh",
+   "from": 8.4,
+   "to": 8.54
+  },
+  {
+   "word": "is",
+   "from": 8.54,
+   "to": 8.68
+  },
+  {
+   "word": "so",
+   "from": 8.68,
+   "to": 8.84
+  },
+  {
+   "word": "thin,",
+   "from": 8.84,
+   "to": 9.14
+  },
+  {
+   "word": "its",
+   "from": 9.46,
+   "to": 9.54
+  },
+  {
+   "word": "echo",
+   "from": 9.54,
+   "to": 9.74
+  },
+  {
+   "word": "comes",
+   "from": 9.74,
+   "to": 10.0
+  },
+  {
+   "word": "back",
+   "from": 10.0,
+   "to": 10.24
+  },
+  {
+   "word": "barely",
+   "from": 10.24,
+   "to": 10.66
+  },
+  {
+   "word": "a",
+   "from": 10.66,
+   "to": 10.8
+  },
+  {
+   "word": "whisper.",
+   "from": 10.8,
+   "to": 11.02
+  },
+  {
+   "word": "Worse,",
+   "from": 12.74,
+   "to": 13.22
+  },
+  {
+   "word": "the",
+   "from": 13.42,
+   "to": 13.44
+  },
+  {
+   "word": "net",
+   "from": 13.44,
+   "to": 13.58
+  },
+  {
+   "word": "stood",
+   "from": 13.58,
+   "to": 13.76
+  },
+  {
+   "word": "right",
+   "from": 13.76,
+   "to": 14.04
+  },
+  {
+   "word": "across",
+   "from": 14.04,
+   "to": 14.24
+  },
+  {
+   "word": "their",
+   "from": 14.24,
+   "to": 14.56
+  },
+  {
+   "word": "evening",
+   "from": 14.56,
+   "to": 14.82
+  },
+  {
+   "word": "route,",
+   "from": 14.82,
+   "to": 15.18
+  },
+  {
+   "word": "from",
+   "from": 15.48,
+   "to": 15.64
+  },
+  {
+   "word": "the",
+   "from": 15.64,
+   "to": 15.76
+  },
+  {
+   "word": "trees",
+   "from": 15.76,
+   "to": 16.0
+  },
+  {
+   "word": "to",
+   "from": 16.0,
+   "to": 16.28
+  },
+  {
+   "word": "the",
+   "from": 16.28,
+   "to": 16.36
+  },
+  {
+   "word": "pond.",
+   "from": 16.36,
+   "to": 16.6
+  },
+  {
+   "word": "Every",
+   "from": 17.72,
+   "to": 18.2
+  },
+  {
+   "word": "flap",
+   "from": 18.2,
+   "to": 18.5
+  },
+  {
+   "word": "pulled",
+   "from": 18.5,
+   "to": 18.8
+  },
+  {
+   "word": "the",
+   "from": 18.8,
+   "to": 18.94
+  },
+  {
+   "word": "strands",
+   "from": 18.94,
+   "to": 19.4
+  },
+  {
+   "word": "tighter",
+   "from": 19.4,
+   "to": 19.58
+  },
+  {
+   "word": "around",
+   "from": 19.58,
+   "to": 19.94
+  },
+  {
+   "word": "its",
+   "from": 19.94,
+   "to": 20.14
+  },
+  {
+   "word": "wing,",
+   "from": 20.14,
+   "to": 20.36
+  },
+  {
+   "word": "so",
+   "from": 20.8,
+   "to": 21.0
+  },
+  {
+   "word": "struggling",
+   "from": 21.0,
+   "to": 21.32
+  },
+  {
+   "word": "only",
+   "from": 21.32,
+   "to": 21.74
+  },
+  {
+   "word": "made",
+   "from": 21.74,
+   "to": 22.08
+  },
+  {
+   "word": "it",
+   "from": 22.08,
+   "to": 22.18
+  },
+  {
+   "word": "worse.",
+   "from": 22.18,
+   "to": 22.34
+  },
+  {
+   "word": "Then",
+   "from": 23.16,
+   "to": 23.18
+  },
+  {
+   "word": "gloved",
+   "from": 23.18,
+   "to": 23.48
+  },
+  {
+   "word": "hands",
+   "from": 23.48,
+   "to": 23.64
+  },
+  {
+   "word": "arrived,",
+   "from": 23.64,
+   "to": 23.98
+  },
+  {
+   "word": "snipping",
+   "from": 24.6,
+   "to": 24.84
+  },
+  {
+   "word": "one",
+   "from": 24.84,
+   "to": 25.04
+  },
+  {
+   "word": "strand",
+   "from": 25.04,
+   "to": 25.24
+  },
+  {
+   "word": "at",
+   "from": 25.24,
+   "to": 25.54
+  },
+  {
+   "word": "a",
+   "from": 25.54,
+   "to": 25.6
+  },
+  {
+   "word": "time",
+   "from": 25.6,
+   "to": 25.9
+  },
+  {
+   "word": "until",
+   "from": 25.9,
+   "to": 26.14
+  },
+  {
+   "word": "the",
+   "from": 26.14,
+   "to": 26.26
+  },
+  {
+   "word": "wing",
+   "from": 26.26,
+   "to": 26.44
+  },
+  {
+   "word": "came",
+   "from": 26.44,
+   "to": 26.74
+  },
+  {
+   "word": "free.",
+   "from": 26.74,
+   "to": 27.06
+  },
+  {
+   "word": "With",
+   "from": 27.66,
+   "to": 28.14
+  },
+  {
+   "word": "one",
+   "from": 28.14,
+   "to": 28.32
+  },
+  {
+   "word": "strong",
+   "from": 28.32,
+   "to": 28.66
+  },
+  {
+   "word": "flap,",
+   "from": 28.66,
+   "to": 28.94
+  },
+  {
+   "word": "it",
+   "from": 28.94,
+   "to": 29.22
+  },
+  {
+   "word": "was",
+   "from": 29.22,
+   "to": 29.32
+  },
+  {
+   "word": "gone,",
+   "from": 29.32,
+   "to": 29.56
+  },
+  {
+   "word": "back",
+   "from": 29.56,
+   "to": 30.04
+  },
+  {
+   "word": "into",
+   "from": 30.04,
+   "to": 30.2
+  },
+  {
+   "word": "the",
+   "from": 30.2,
+   "to": 30.34
+  },
+  {
+   "word": "dark.",
+   "from": 30.34,
+   "to": 30.58
+  },
+  {
+   "word": "The",
+   "from": 31.98,
+   "to": 32.12
+  },
+  {
+   "word": "fix",
+   "from": 32.12,
+   "to": 32.28
+  },
+  {
+   "word": "was",
+   "from": 32.28,
+   "to": 32.48
+  },
+  {
+   "word": "simple:",
+   "from": 32.48,
+   "to": 32.72
+  },
+  {
+   "word": "roll",
+   "from": 33.38,
+   "to": 33.5
+  },
+  {
+   "word": "the",
+   "from": 33.5,
+   "to": 33.58
+  },
+  {
+   "word": "net",
+   "from": 33.58,
+   "to": 33.7
+  },
+  {
+   "word": "away",
+   "from": 33.7,
+   "to": 33.88
+  },
+  {
+   "word": "at",
+   "from": 33.88,
+   "to": 34.06
+  },
+  {
+   "word": "night,",
+   "from": 34.06,
+   "to": 34.2
+  },
+  {
+   "word": "and",
+   "from": 34.2,
+   "to": 34.5
+  },
+  {
+   "word": "the",
+   "from": 34.5,
+   "to": 34.58
+  },
+  {
+   "word": "whole",
+   "from": 34.58,
+   "to": 34.72
+  },
+  {
+   "word": "sky",
+   "from": 34.72,
+   "to": 34.98
+  },
+  {
+   "word": "opened",
+   "from": 34.98,
+   "to": 35.36
+  },
+  {
+   "word": "again.",
+   "from": 35.36,
+   "to": 35.76
+  }
+ ]
+}

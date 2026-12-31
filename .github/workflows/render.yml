@@ -1,0 +1,145 @@
+name: Render Short (CPU, chunked)
+
+# Licence-clean design: this repo contains ONLY our scene + our workflow.
+# The skill is downloaded at run time from the author's own public link
+# (hash-pinned below) and its tools from their original publishers via the
+# skill's own hash-checked installer. Never commit the skill or its zip.
+#
+# Public repo = free unlimited standard-runner minutes + 4 vCPU/16 GB.
+# Private repo = same workflow, 2 vCPU/8 GB, ~2,000 included Linux
+# minutes/month on GitHub Free. See README.md for the maths and for the
+# visibility warning (scene, logs and artifacts are public in a public repo).
+
+"on":
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "proof = stack + proof frames only; full = proof, all chunks, assemble"
+        type: choice
+        options: [proof, full]
+        default: proof
+      quality:
+        description: "fine = 1080x1920, quick = 540x960"
+        type: choice
+        options: [fine, quick]
+        default: fine
+      chunk_frames:
+        description: "Frames per chunk job (60 = ~19 jobs for 1140 frames)"
+        type: string
+        default: "60"
+      proof_frames:
+        description: "Comma list for proof job; empty = first/middle/last"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: render-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # Author's own download (Google Drive file linked from the author's doc).
+  SKILL_URL: "https://drive.usercontent.google.com/download?id=15NECUufR9h5G4SWYTwc1exFzKYz_plnw&export=download&confirm=t"
+  SKILL_SHA256: "9f90c0dd5488eda563a90a430fd456a19ff8d2d63b202353a6b5a31cb8284303"
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      frames: ${{ steps.plan.outputs.frames }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: plan
+        run: python3 ci/plan.py scene "${{ inputs.chunk_frames }}"
+
+  proof:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - name: First picture (validates whole stack, warms the tool cache)
+        run: |
+          set -euo pipefail
+          export CC=clang-20 BLOOD_CC=clang-20 WGPU_ALLOW_UNDERLYING_NONCOMPLIANT_ADAPTER=1
+          export VK_ICD_FILENAMES=$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -1)
+          "$SKILL_DIR/scripts/first-picture.sh"
+          mkdir -p proof
+          cp ~/.3d-what-if-shorts/first-picture.png ~/.3d-what-if-shorts/fine.png proof/ || true
+      - name: Scene proof frames
+        run: |
+          set -euo pipefail
+          export CC=clang-20 BLOOD_CC=clang-20 WGPU_ALLOW_UNDERLYING_NONCOMPLIANT_ADAPTER=1
+          export VK_ICD_FILENAMES=$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -1)
+          frames="${{ inputs.proof_frames }}"
+          if [ -z "$frames" ]; then
+            n=${{ needs.plan.outputs.frames }}
+            frames="0,$((n / 2)),$((n - 1))"
+          fi
+          echo "Proof frames: $frames"
+          "$SKILL_DIR/scripts/draw.sh" near "$PWD/scene" "$frames" "${{ inputs.quality }}" | tee proof.log
+          out=$(sed -n 's/^Ready in //p' proof.log | tail -1)
+          cp scene/"$out"/frames/f*.png proof/
+          ls -lh proof/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: proof-frames
+          path: proof/
+          retention-days: 3
+          if-no-files-found: error
+
+  chunks:
+    if: inputs.mode == 'full'
+    needs: [plan, proof]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - name: Render frames ${{ matrix.start }}-${{ matrix.end }}
+        run: |
+          set -euo pipefail
+          export CC=clang-20 BLOOD_CC=clang-20 WGPU_ALLOW_UNDERLYING_NONCOMPLIANT_ADAPTER=1
+          export VK_ICD_FILENAMES=$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -1)
+          bash ci/render_chunk.sh scene "${{ matrix.start }}" "${{ matrix.end }}" "${{ inputs.quality }}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: segment-${{ matrix.chunk }}
+          path: segment/
+          retention-days: 1
+          if-no-files-found: error
+
+  assemble:
+    if: inputs.mode == 'full'
+    needs: [plan, chunks]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: segment-*
+          path: segments
+          merge-multiple: true
+      - name: Full build checks + mix, join segments, verify
+        run: |
+          set -euo pipefail
+          export CC=clang-20 BLOOD_CC=clang-20 WGPU_ALLOW_UNDERLYING_NONCOMPLIANT_ADAPTER=1
+          export VK_ICD_FILENAMES=$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -1)
+          bash ci/assemble.sh scene "${{ needs.plan.outputs.frames }}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: final-short
+          path: final/short.mp4
+          retention-days: 3
+          if-no-files-found: error

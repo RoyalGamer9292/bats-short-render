@@ -1,0 +1,15 @@
+# Never commit the skill, its zip, or render outputs.
+*.zip
+kit/
+scripts/
+guide/
+scene/.build/
+scene/out/
+segment/
+segments/
+seq/
+proof/
+final/
+concat.txt
+proof.log
+*.mp4

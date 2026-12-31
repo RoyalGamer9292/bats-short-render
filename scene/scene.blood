@@ -1,0 +1,382 @@
+// Bats in the golf net — own 39 s proof scene (topic remake, own script/visuals).
+// Frame zero: hero bat already tangled in a backyard practice net at dusk.
+priv struct Rig { q:Solids,cues:Vec<Line>,offset:i64,wing:bloodshot.MeshId }
+priv fn wing_mesh() -> bloodshot.Mesh3D {
+    // Right-wing membrane, root at origin, tip +x, trailing edge scalloped.
+    // Both windings so it reads from either side.
+    let pts = [v(0.0,0.02,0.20),v(0.72,0.10,0.20),v(1.62,0.0,-0.04),
+               v(1.30,-0.05,-0.54),v(0.88,-0.02,-0.40),v(0.46,-0.04,-0.56),v(0.0,0.0,-0.34)]
+    let m = bloodshot.Mesh3D {}
+    for p in pts { m.vertex(p,up(),p.x,p.z) }
+    for i in 1..6 {
+        m.triangle(0,i,i+1)
+        m.triangle(0,i+1,i)
+    }
+    bloodshot.mesh_recompute_normals(mut m)
+    m
+}
+priv fn construct(mut g:bloodshot.Geometry3D,move cues:Vec<Line>,offset:i64) -> Rig needs { std.sys.Fs } fails { bloodshot.Error } {
+    Rig { q:solids(mut g),cues:move cues,offset,wing:g.add(wing_mesh()) }
+}
+
+// --- small rotation helpers (yaw: +z forward turns toward +x) ---
+priv fn rot_x(p:bloodshot.V3,a:f32) -> bloodshot.V3 {
+    v(p.x,p.y*std.f32.cos(a)-p.z*std.f32.sin(a),p.y*std.f32.sin(a)+p.z*std.f32.cos(a))
+}
+priv fn rot_y(p:bloodshot.V3,a:f32) -> bloodshot.V3 {
+    v(p.x*std.f32.cos(a)+p.z*std.f32.sin(a),p.y,-p.x*std.f32.sin(a)+p.z*std.f32.cos(a))
+}
+priv fn rot_z(p:bloodshot.V3,a:f32) -> bloodshot.V3 {
+    v(p.x*std.f32.cos(a)-p.y*std.f32.sin(a),p.x*std.f32.sin(a)+p.y*std.f32.cos(a),p.z)
+}
+priv fn body_pt(pos:bloodshot.V3,yaw:f32,roll:f32,pitch:f32,local:bloodshot.V3,sc:f32) -> bloodshot.V3 {
+    pos.add(rot_y(rot_z(rot_x(local.mul(sc),pitch),roll),yaw))
+}
+priv fn wing_pt(pos:bloodshot.V3,yaw:f32,roll:f32,pitch:f32,flap:f32,fold:f32,side:f32,local:bloodshot.V3,sc:f32) -> bloodshot.V3 {
+    let shoulder = body_pt(pos,yaw,roll,pitch,v(0.24*side,0.30,0.0),sc)
+    let p = v(local.x*side,local.y,local.z).mul(sc)
+    shoulder.add(rot_y(rot_z(rot_x(rot_z(rot_y(p,-fold*0.85*side),flap*side),pitch),roll),yaw))
+}
+priv fn wing_xf(pos:bloodshot.V3,yaw:f32,roll:f32,pitch:f32,flap:f32,fold:f32,side:f32,sc:f32) -> bloodshot.Transform3D {
+    let shoulder = body_pt(pos,yaw,roll,pitch,v(0.24*side,0.30,0.0),sc)
+    let cx = rot_y(rot_z(rot_x(rot_z(rot_y(v(side,0.0,0.0),-fold*0.85*side),flap*side),pitch),roll),yaw).mul(sc)
+    let cy = rot_y(rot_z(rot_x(rot_z(rot_y(v(0.0,1.0,0.0),-fold*0.85*side),flap*side),pitch),roll),yaw).mul(sc)
+    let cz = rot_y(rot_z(rot_x(rot_z(rot_y(v(0.0,0.0,1.0),-fold*0.85*side),flap*side),pitch),roll),yaw).mul(sc)
+    bloodshot.Transform3D { x:cx,y:cy,z:cz,origin:shoulder }
+}
+
+// --- materials ---
+priv fn fur() -> bloodshot.Material3D {
+    bloodshot.Material3D { albedo:v(0.10,0.07,0.055),roughness:0.92,subsurface_radius:v(0.03,0.02,0.015) }
+}
+priv fn fur_light() -> bloodshot.Material3D {
+    bloodshot.Material3D { albedo:v(0.34,0.25,0.18),roughness:0.9,subsurface_radius:v(0.04,0.03,0.02) }
+}
+priv fn membrane() -> bloodshot.Material3D {
+    bloodshot.Material3D { albedo:v(0.20,0.13,0.11),roughness:0.58,diffuse_transmission:0.42 }
+}
+priv fn pink() -> bloodshot.Material3D { matte(v(0.72,0.38,0.36)) }
+
+// One bat. flap/fold per wing (side +1 = bat's right, screen-left when facing us).
+priv fn bat(q:Solids,r:Rig,mut s:bloodshot.Scene3D,pos:bloodshot.V3,sc:f32,yaw:f32,roll:f32,pitch:f32,
+             flap_r:f32,fold_r:f32,flap_l:f32,fold_l:f32) {
+    // Wings first (behind body), membrane + finger struts + arm.
+    for side in [1.0f32,-1.0f32] {
+        let flap = if side>0.0 { flap_r } else { flap_l }
+        let fold = if side>0.0 { fold_r } else { fold_l }
+        s.instance(r.wing,wing_xf(pos,yaw,roll,pitch,flap,fold,side,sc),membrane())
+        let sh = wing_pt(pos,yaw,roll,pitch,flap,fold,side,v(0.0,0.02,0.05),sc)
+        let elbow = wing_pt(pos,yaw,roll,pitch,flap,fold,side,v(0.72,0.10,0.20),sc)
+        let tip = wing_pt(pos,yaw,roll,pitch,flap,fold,side,v(1.62,0.0,-0.04),sc)
+        rod(q,mut s,sh,elbow,0.045*sc,fur())
+        rod(q,mut s,elbow,tip,0.028*sc,fur())
+        for tp in [v(1.30,-0.05,-0.54),v(0.88,-0.02,-0.40),v(0.46,-0.04,-0.56)] {
+            rod(q,mut s,elbow,wing_pt(pos,yaw,roll,pitch,flap,fold,side,tp,sc),0.016*sc,fur())
+        }
+    }
+    // Body, belly, head, muzzle, nose.
+    s.instance(q.orb,at(body_pt(pos,yaw,roll,pitch,v(0.0,0.0,0.0),sc)).yaw(yaw).scaled(0.34*sc,0.47*sc,0.31*sc),fur())
+    s.instance(q.orb,at(body_pt(pos,yaw,roll,pitch,v(0.0,-0.06,0.15),sc)).yaw(yaw).scaled(0.25*sc,0.36*sc,0.20*sc),fur_light())
+    s.instance(q.orb,at(body_pt(pos,yaw,roll,pitch,v(0.0,0.54,0.10),sc)).yaw(yaw).scaled(0.30*sc,0.28*sc,0.28*sc),fur())
+    s.instance(q.orb,at(body_pt(pos,yaw,roll,pitch,v(0.0,0.44,0.34),sc)).yaw(yaw).scaled(0.16*sc,0.13*sc,0.17*sc),fur_light())
+    s.instance(q.bead,size(body_pt(pos,yaw,roll,pitch,v(0.0,0.49,0.49),sc),0.05*sc),pink())
+    // Eyes with highlights.
+    for side in [1.0f32,-1.0f32] {
+        s.instance(q.bead,size(body_pt(pos,yaw,roll,pitch,v(0.135*side,0.62,0.33),sc),
+            0.062*sc),bloodshot.Material3D { albedo:v(0.01,0.01,0.015),roughness:0.12,clearcoat:0.9,coat_roughness:0.08 })
+        s.instance(q.bead,size(body_pt(pos,yaw,roll,pitch,v(0.115*side,0.665,0.385),sc),0.02*sc),hot(v(0.9,0.9,0.85)))
+        // Ears: tall thorn + pink inner, tilted outward.
+        let ear_p = body_pt(pos,yaw,roll,pitch,v(0.17*side,0.88,0.0),sc)
+        let axis = rot_y(v(0.0,0.0,1.0),yaw)
+        s.instance(q.thorn,at(ear_p).rotated_about(axis,-0.32*side+roll).scaled(0.15*sc,0.42*sc,0.09*sc),fur())
+        let inner_p = body_pt(pos,yaw,roll,pitch,v(0.17*side,0.86,0.07),sc)
+        s.instance(q.thorn,at(inner_p).rotated_about(axis,-0.32*side+roll).scaled(0.09*sc,0.30*sc,0.05*sc),pink())
+        // Feet.
+        rod(q,mut s,body_pt(pos,yaw,roll,pitch,v(0.14*side,-0.42,0.05),sc),
+            body_pt(pos,yaw,roll,pitch,v(0.20*side,-0.58,0.12),sc),0.03*sc,fur())
+    }
+}
+
+// Hero timeline.
+priv fn hero_pos(t:f32) -> bloodshot.V3 {
+    let home = v(0.25,2.05,0.30)
+    if t<27.3 { return home.add(v(0.02*std.f32.sin(t*2.1),0.03*std.f32.sin(t*3.7),0.0)) }
+    if t<28.1 { return mix(home,v(0.35,1.78,0.45),out(t,27.3,28.1)) }
+    let u = out(t,28.1,32.4)
+    let a = mix(v(0.35,1.78,0.45),v(2.0,2.9,0.2),u)
+    let b = mix(v(2.0,2.9,0.2),v(5.2,5.9,-2.8),u)
+    mix(a,b,u)
+}
+priv fn struggle(t:f32,rate:f32) -> f32 {
+    // Bursts of flapping with rests, so it reads as effort not a metronome.
+    let burst = 0.35+0.65*sat(0.5+0.5*std.f32.sin(t*1.15))
+    burst*std.f32.sin(t*rate)
+}
+priv fn hero_bat(q:Solids,r:Rig,mut s:bloodshot.Scene3D,t:f32) {
+    let pos = hero_pos(t)
+    if t<27.3 {
+        let tired = 1.0-0.45*ramp(t,18.0,23.0)
+        let flap_l = 0.35+0.62*struggle(t,7.3)*tired
+        let fold_r = 0.55+0.28*ramp(t,18.0,22.5)-0.75*ramp(t,26.0,27.3)
+        let flap_r = 0.10+0.30*struggle(t+0.7,6.1)*tired+0.55*ramp(t,26.5,27.3)
+        bat(q,r,mut s,pos,1.0,0.15+0.05*std.f32.sin(t*0.9),0.16+0.05*std.f32.sin(t*2.3),0.18,
+            flap_r,fold_r,flap_l,0.12)
+    } else if t<28.1 {
+        let u = ramp(t,27.3,28.1)
+        bat(q,r,mut s,pos,1.0,0.15,0.16*(1.0-u),0.18+0.7*u,
+            0.65+0.3*u,0.05,0.65+0.3*u,0.05)
+    } else if t<33.6 {
+        let u = ramp(t,28.1,30.0)
+        let flap = 0.12+0.88*std.f32.sin((t-28.1)*10.5)
+        bat(q,r,mut s,pos,1.0,0.15+0.75*u,0.18*std.f32.sin((t-28.1)*5.2),0.72+0.33*u,
+            flap,0.0,flap,0.0)
+    }
+}
+priv fn tangled_bat(q:Solids,r:Rig,mut s:bloodshot.Scene3D,t:f32,base:bloodshot.V3,sc:f32,phase:f32,free_at:f32) {
+    if t<free_at {
+        bat(q,r,mut s,base.add(v(0.0,0.02*std.f32.sin(t*3.1+phase),0.0)),sc,
+            -0.12+0.1*std.f32.sin(phase),0.22*std.f32.sin(phase*2.0),0.2,
+            0.2+0.4*struggle(t+phase,6.4),0.45,0.3+0.5*struggle(t+phase+1.3,7.0),0.2)
+    } else if t<free_at+2.6 {
+        let u = out(t,free_at,free_at+2.6)
+        let p = mix(base,base.add(v(3.4*std.f32.sin(phase),2.6,-2.6)),u)
+        let flap = 0.12+0.8*std.f32.sin((t-free_at)*11.0+phase)
+        bat(q,r,mut s,p,sc,0.8,0.0,1.2,flap,0.0,flap,0.0)
+    }
+}
+priv fn stream_bat(q:Solids,r:Rig,mut s:bloodshot.Scene3D,t:f32,phase:f32,low:f32) {
+    // Trees (left, behind) to pond (right): arc over the net, or low once it is down.
+    let cyc = t*0.085+phase
+    let u = cyc-std.f32.floor(cyc)
+    let x = -8.0+15.5*u
+    let arc = std.f32.sin(u*std.f32.PI)
+    let y = 3.1+1.35*arc-1.15*low*arc-0.5*low+0.16*std.f32.sin(t*6.0+phase*20.0)
+    let z = -3.4+4.4*u-0.8*low*u
+    let flap = 0.1+0.85*std.f32.sin(t*11.0+phase*40.0)
+    bat(q,r,mut s,v(x,y,z),0.72,1.25,0.18*std.f32.sin(t*3.0+phase*9.0),1.22,flap,0.0,flap,0.0)
+}
+
+priv fn subject(k:u64,t:f32) -> bloodshot.V3 {
+    if t<4.0 { return hero_pos(t) }
+    if t<8.0 { return mix(hero_pos(4.0),v(0.0,2.0,0.0),out(t,4.0,5.2)) }
+    if t<13.0 {
+        let u = out(t,8.0,12.3)
+        return mix(v(-2.4,2.9,4.8),v(-1.55,3.0,0.35),u)
+    }
+    if t<18.0 { return v(0.0,2.45,-0.8) }
+    if t<23.0 { return v(0.68,2.24,0.30) }
+    if t<28.0 { return v(0.62,2.05,0.35) }
+    if t<32.0 { return hero_pos(t) }
+    mix(hero_pos(32.0),v(0.3,2.85,-0.6),out(t,32.0,33.6))
+}
+priv fn lens(k:u64,t:f32) -> bloodshot.Camera3D {
+    let a = subject(k,t)
+    if t<4.0 { return follow(a,zoom(4.7,3.5,t/4.0),0.55-0.37*ramp(t,0.0,4.0),0.10,a,0.003) }
+    if t<8.0 { return follow(a,zoom(3.5,8.8,(t-4.0)/4.0),0.18-0.45*ramp(t,4.0,8.0),0.10+0.08*ramp(t,4.0,8.0),a,0.003) }
+    if t<13.0 { return follow(a,zoom(5.4,4.3,(t-8.0)/5.0),0.62-0.30*ramp(t,8.0,13.0),0.12,a,0.003) }
+    if t<18.0 { return follow(a,zoom(10.5,12.2,(t-13.0)/5.0),-0.38+0.55*ramp(t,13.0,18.0),0.28+0.16*ramp(t,13.0,18.0),a,0.002) }
+    if t<23.0 { return follow(a,zoom(2.7,2.05,(t-18.0)/5.0),0.38-0.28*ramp(t,18.0,23.0),0.08,a,0.004) }
+    if t<28.0 { return follow(a,zoom(3.9,3.15,(t-23.0)/5.0),-0.32+0.40*ramp(t,23.0,28.0),0.10,a,0.003) }
+    if t<32.0 { return follow(a,zoom(3.4,5.6,(t-28.0)/4.0),0.08+0.40*ramp(t,28.0,32.0),0.12+0.15*ramp(t,28.0,32.0),a,0.003) }
+    follow(a,zoom(6.2,9.6,(t-32.0)/7.0),0.48-0.62*ramp(t,32.0,39.0),0.27,a,0.002)
+}
+
+priv fn paint(r:Rig,mut s:bloodshot.Scene3D,k:u64,t:f32,end:f32) {
+    let q = r.q
+    // ---- environment: dusk backyard practice area ----
+    cuboid(q,mut s,v(0.0,7.0,-19.5),v(120.0,34.0,0.3),matte(v(0.018,0.032,0.075)))
+    cuboid(q,mut s,v(0.0,-0.06,-2.0),v(46.0,0.12,34.0),matte(v(0.02,0.06,0.025)))
+    cuboid(q,mut s,v(0.0,0.015,1.9),v(7.6,0.05,3.4),matte(v(0.03,0.10,0.04)))       // turf
+    cuboid(q,mut s,v(-0.9,0.05,2.6),v(1.7,0.05,1.15),matte(v(0.045,0.13,0.055)))      // tee mat
+    // Pond glint, right behind.
+    s.instance(q.rod,at(v(6.2,0.03,-4.4)).scaled(2.3,0.05,1.4),
+        bloodshot.Material3D { albedo:v(0.02,0.05,0.10),roughness:0.16,metallic:0.35 })
+    // Fence + trees behind.
+    let fence = matte(v(0.07,0.05,0.04))
+    for i in 0..9 {
+        cuboid(q,mut s,v(-9.6+2.4*i.to_f32(),0.75,-6.4),v(0.14,1.5,0.14),fence)
+    }
+    cuboid(q,mut s,v(0.0,1.32,-6.4),v(20.0,0.12,0.08),fence)
+    cuboid(q,mut s,v(0.0,0.55,-6.4),v(20.0,0.12,0.08),fence)
+    for i in 0..7 {
+        let tx = -10.5+3.4*i.to_f32()+1.2*rand(i*7)
+        let tz = -8.6-1.4*rand(i*13)
+        rod(q,mut s,v(tx,0.0,tz),v(tx+0.3*rand(i*3),2.6,tz),0.17,matte(v(0.05,0.035,0.025)))
+        for j in 0..3 {
+            s.instance(q.orb,at(v(tx+(rand(i*31+j)-0.5)*1.7,3.3+0.8*rand(i*17+j),tz+(rand(i*41+j)-0.5)*1.2))
+                .scaled(1.35,1.05,1.2),matte(v(0.015,0.05,0.025)))
+        }
+    }
+    // House silhouette left with warm porch window.
+    cuboid(q,mut s,v(-7.6,1.7,-5.2),v(4.6,3.4,3.6),matte(v(0.09,0.07,0.06)))
+    s.instance(q.box,at(v(-8.65,3.85,-5.2)).rotated_about(v(0.0,0.0,1.0),0.62).scaled(3.4,0.18,4.1),matte(v(0.05,0.04,0.04)))
+    s.instance(q.box,at(v(-6.55,3.85,-5.2)).rotated_about(v(0.0,0.0,1.0),-0.62).scaled(3.4,0.18,4.1),matte(v(0.05,0.04,0.04)))
+    cuboid(q,mut s,v(-6.15,1.75,-3.95),v(0.85,1.05,0.06),hot(v(1.35,0.78,0.34)))
+    cuboid(q,mut s,v(-8.3,1.9,-3.95),v(0.7,0.85,0.06),hot(v(1.05,0.62,0.28)))
+    // Moon + halo + stars + fireflies.
+    s.instance(q.orb,size(v(7.4,7.8,-15.0),0.80),hot(v(0.85,0.88,0.95)))
+    for i in 0..42 {
+        s.instance(q.bead,size(v(-13.0+26.0*rand(i*3),5.2+6.5*rand(i*7),-15.0-3.0*rand(i*11)),
+            0.035+0.03*rand(i*13)),hot(v(0.75,0.8,0.9)))
+    }
+    for i in 0..7 {
+        let fx = -4.5+9.0*rand(i*19)+0.35*std.f32.sin(t*0.7+i.to_f32()*2.0)
+        let fy = 0.7+1.1*rand(i*23)+0.18*std.f32.sin(t*1.1+i.to_f32())
+        s.instance(q.bead,size(v(fx,fy,-2.5+3.5*rand(i*29)),0.035),hot(v(1.1,0.85,0.35)))
+    }
+    // Golf props: bucket of balls, loose balls, leaning club.
+    let bucket = matte(v(0.30,0.06,0.05))
+    s.instance(q.rod,at(v(2.75,0.26,1.55)).scaled(0.33,0.52,0.33),bucket)
+    s.instance(q.hoop,at(v(2.75,0.54,1.55)).scaled(0.35,0.35,0.35),bucket)
+    for i in 0..6 {
+        s.instance(q.bead,size(v(2.75+(rand(i*3)-0.5)*0.4,0.57,1.55+(rand(i*7)-0.5)*0.4),0.08),matte(white()))
+    }
+    for i in 0..5 {
+        s.instance(q.bead,size(v(-1.9+1.15*i.to_f32()+0.3*rand(i*5),0.085,2.9-0.35*rand(i*9)),0.08),matte(white()))
+    }
+    rod(q,mut s,v(-2.85,0.06,1.55),v(-2.30,1.62,1.30),0.035,metal(v(0.5,0.52,0.56),0.35))
+    cuboid(q,mut s,v(-2.88,0.10,1.57),v(0.30,0.16,0.16),metal(v(0.35,0.37,0.42),0.3))
+
+    // ---- practice net (rolls down 32.2-35.2 s) ----
+    let roll_u = out(t,32.2,35.2)
+    let top_y = 3.6-3.02*roll_u
+    let pole = metal(v(0.30,0.34,0.38),0.4)
+    for side in [-1.0f32,1.0f32] {
+        rod(q,mut s,v(3.35*side,0.0,0.0),v(3.35*side,3.85,0.0),0.075,pole)
+        rod(q,mut s,v(3.35*side,0.02,0.0),v(3.35*side,0.02,1.05),0.06,pole)
+        rod(q,mut s,v(3.35*side,0.02,0.0),v(3.35*side,0.02,-1.05),0.06,pole)
+        rod(q,mut s,v(3.35*side,1.15,0.0),v(3.35*side,0.02,1.0),0.04,pole)
+    }
+    rod(q,mut s,v(-3.35,3.82,0.0),v(3.35,3.82,0.0),0.06,pole)
+    let mesh = matte(v(0.34,0.42,0.38))
+    for i in 0..17 {
+        let x = -3.2+0.4*i.to_f32()
+        let sway = 0.025*std.f32.sin(t*1.25+x*1.7)
+        rod(q,mut s,v(x,0.35,sway*0.3),v(x,top_y,sway),0.013,mesh)
+    }
+    for j in 0..9 {
+        let y = 0.4+0.4*j.to_f32()
+        if y<top_y+0.02 {
+            rod(q,mut s,v(-3.2,y,0.02*std.f32.sin(t*1.25+y)),v(3.2,y,-0.02*std.f32.sin(t*1.25+y)),0.013,mesh)
+        }
+    }
+    if roll_u>0.02 {
+        rod(q,mut s,v(-3.2,top_y+0.14,0.10),v(3.2,top_y+0.14,0.10),0.09+0.15*roll_u,matte(v(0.10,0.16,0.13)))
+    }
+
+    // ---- bats ----
+    hero_bat(q,r,mut s,t)
+    tangled_bat(q,r,mut s,t,v(-1.95,2.72,0.24),0.80,1.7,27.6)
+    tangled_bat(q,r,mut s,t,v(2.55,0.95,0.24),0.74,4.1,28.3)
+    tangled_bat(q,r,mut s,t,v(-1.25,1.12,0.24),0.68,2.6,29.0)
+    // Incoming bat that sticks at 6.45 s, then stays tangled until freed.
+    if t>3.6 && t<8.6 {
+        if t<6.45 {
+            let u = out(t,3.6,6.45)
+            let p = mix(v(-4.6,3.3,2.6),v(1.55,2.85,0.30),u)
+            let flap = 0.1+0.85*std.f32.sin(t*11.5)
+            bat(q,r,mut s,p.add(v(0.0,0.12*std.f32.sin(t*5.0),0.0)),0.78,1.05-0.9*u,0.1,1.2-0.95*u,flap,0.0,flap,0.0)
+        } else {
+            bat(q,r,mut s,v(1.55,2.85,0.28),0.78,0.12,0.25,0.2,
+                0.2+0.45*struggle(t,6.8),0.5,0.35+0.55*struggle(t+0.9,7.4),0.15)
+        }
+    }
+    if t>=8.6 && t<13.0 {
+        // (echo bat below covers 8-13; incoming one is out of this shot's focus)
+        tangled_bat(q,r,mut s,t,v(1.55,2.85,0.28),0.78,5.3,27.9)
+    }
+    // Echo bat: flies at the net 8-12.3 s with sonar rings, weak return.
+    if t>=8.0 && t<13.0 {
+        let u = out(t,8.0,12.3)
+        let p = mix(v(-2.4,2.9,4.8),v(-1.55,3.0,0.38),u)
+        if t<12.3 {
+            let flap = 0.1+0.85*std.f32.sin(t*11.0)
+            bat(q,r,mut s,p.add(v(0.0,0.10*std.f32.sin(t*5.4),0.0)),0.85,2.85,0.0,1.22,flap,0.0,flap,0.0)
+            // Expanding echo rings from its head toward the net.
+            for ring in 0..3 {
+                let age = t*0.85+ring.to_f32()/3.0
+                let ru = age-std.f32.floor(age)
+                let rr = 0.25+1.9*ru
+                let fade = 1.0-ru
+                s.instance(q.hoop,at(p.add(v(0.12,0.28,-0.35-0.9*ru))).pitch(std.f32.PI*0.5)
+                    .scaled(rr,rr,0.16),hot(v(0.15*fade,0.75*fade,0.90*fade)))
+            }
+            // Faint return ring bouncing off the mesh.
+            let age2 = t*0.85+0.5
+            let ru2 = age2-std.f32.floor(age2)
+            s.instance(q.hoop,at(v(-1.55,3.1,0.25+0.8*ru2)).pitch(std.f32.PI*0.5)
+                .scaled(0.3+0.9*ru2,0.3+0.9*ru2,0.10),hot(v(0.05,0.22,0.27)))
+        } else {
+            bat(q,r,mut s,v(-1.55,3.0,0.34),0.85,0.2,0.3,0.2,
+                0.2+0.5*struggle(t,7.1),0.5,0.35+0.55*struggle(t+0.6,7.6),0.15)
+        }
+    }
+    if t>=13.0 && t<27.9 {
+        tangled_bat(q,r,mut s,t,v(-1.55,3.0,0.30),0.85,0.9,27.9)
+    }
+    // Flight-route stream + dotted route (13-18), safe stream (32-39).
+    if t>=13.0 && t<18.2 {
+        for i in 0..8 { stream_bat(q,r,mut s,t,i.to_f32()/8.0,0.0) }
+        for i in 0..26 {
+            let u = i.to_f32()/25.0
+            let pulse = 0.75+0.45*std.f32.sin(t*4.0-u*14.0)
+            s.instance(q.bead,size(v(-8.0+15.5*u,3.1+1.35*std.f32.sin(u*std.f32.PI),-3.4+4.4*u),
+                0.095*pulse),hot(v(1.3,0.8,0.25)))
+        }
+    }
+    if t>=31.6 {
+        let low = ramp(t,33.5,36.0)
+        for i in 0..9 { stream_bat(q,r,mut s,t,i.to_f32()/9.0+0.04,low) }
+    }
+
+    // ---- wrap strands + rescue hands/scissors ----
+    let snips = [24.0f32,25.0f32,26.0f32,27.0f32]
+    let strand_a = [v(0.72,2.62,0.16),v(1.28,2.42,0.16),v(0.80,1.72,0.16),v(1.34,1.95,0.16)]
+    let strand_b = [v(1.30,2.05,0.52),v(0.78,1.95,0.52),v(1.36,2.18,0.52),v(0.84,2.52,0.52)]
+    for i in 0..4 {
+        if t<snips[i] {
+            let tighten = 0.020+0.014*ramp(t,18.0,22.5)
+            rod(q,mut s,strand_a[i],strand_b[i],tighten,matte(v(0.38,0.46,0.40)))
+        }
+    }
+    if t>=22.6 && t<28.4 {
+        let glove = matte(v(0.015,0.12,0.11))
+        let cuff = matte(v(0.03,0.16,0.15))
+        // Left glove steadies the wing from below-left (no fingers, mitten form).
+        let lh = mix(v(-0.6,0.5,1.7),v(0.72,1.78,0.72),out(t,22.6,23.6))
+        rod(q,mut s,v(-0.5,-0.9,2.1),lh,0.125,glove)
+        s.instance(q.orb,at(lh).scaled(0.24,0.30,0.17),glove)
+        s.instance(q.orb,at(lh.add(v(0.16,0.10,0.06))).scaled(0.09,0.15,0.09),glove)
+        s.instance(q.rod,at(mix(v(-0.5,-0.9,2.1),lh,0.80)).scaled(0.20,0.20,0.20),cuff)
+        // Right glove carries scissors between snip points.
+        let pts = [v(1.30,2.30,0.66),v(1.32,2.12,0.66),v(1.34,1.90,0.66),v(1.35,2.18,0.66)]
+        let seg = if t<24.0 { 0 } else if t<25.0 { 1 } else if t<26.0 { 2 } else { 3 }
+        let seg_t = if seg==0 { ramp(t,22.6,24.0) } else { ramp(t,23.0+seg.to_f32(),24.0+seg.to_f32()) }
+        let from = if seg==0 { v(2.6,0.6,1.9) } else { pts[seg-1] }
+        let rh = mix(from,pts[seg],out(seg_t,0.0,1.0))
+        let leave = ramp(t,27.4,28.4)
+        let rh2 = mix(rh,v(2.8,0.4,2.0),leave)
+        rod(q,mut s,v(2.7,-0.9,2.2),rh2,0.125,glove)
+        s.instance(q.orb,at(rh2).scaled(0.24,0.30,0.17),glove)
+        s.instance(q.orb,at(rh2.add(v(-0.15,0.12,0.06))).scaled(0.09,0.15,0.09),glove)
+        // Scissors: two blades closing on each snip second, hoop handles.
+        let cyc = t-std.f32.floor(t)
+        let close = if t>=23.7 && t<27.3 { sat(1.0-std.f32.abs(cyc-0.0)*6.0) } else { 0.0 }
+        let open_a = 0.38-0.34*close
+        let steel = metal(v(0.62,0.65,0.70),0.25)
+        for sgn in [-1.0f32,1.0f32] {
+            let dir = rot_z(v(-0.92,0.30,0.0).unit(),sgn*open_a)
+            let tip = rh2.add(dir.mul(0.60)).add(v(0.0,0.0,-0.10))
+            rod(q,mut s,rh2.add(v(0.0,0.0,-0.10)),tip,0.036,steel)
+            let hdir = rot_z(v(0.80,-0.45,0.0).unit(),sgn*open_a)
+            s.instance(q.hoop,at(rh2.add(hdir.mul(0.30))).scaled(0.13,0.13,0.13),matte(v(0.75,0.30,0.12)))
+        }
+        s.instance(q.bead,size(rh2.add(v(0.0,0.0,-0.08)),0.045),steel)
+    }
+
+    // ---- lights: moon key, porch warmth, soft front fill, net rim ----
+    s.area_light(q.card,v(5.5,7.0,3.5),v(0.0,2.0,0.0),up(),2.2,3.0,v(52.0,68.0,100.0))
+    s.area_light(q.card,v(-6.0,2.2,1.5),v(0.0,1.8,0.3),up(),1.4,1.8,v(150.0,88.0,42.0))
+    s.area_light(q.card,v(0.5,3.2,7.5),v(0.2,2.0,0.2),up(),3.0,2.4,v(34.0,40.0,52.0))
+    s.area_light(q.card,v(-1.0,4.5,-4.5),v(0.0,2.2,0.0),up(),3.2,2.0,v(40.0,66.0,95.0))
+}

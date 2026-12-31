@@ -1,0 +1,69 @@
+name: Setup CPU render stack
+description: >-
+  Our own setup: apt deps, tool cache, download the skill from the author's
+  own link (hash-pinned), apply our CI patches, run the skill's own
+  hash-checked installer for its third-party tools.
+runs:
+  using: composite
+  steps:
+    - name: Install system packages (llvmpipe Vulkan, clang-20, dev libs)
+      shell: bash
+      run: |
+        set -euo pipefail
+        sudo apt-get update -qq
+        sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
+          clang-20 glslc vulkan-tools mesa-vulkan-drivers libvulkan1 \
+          jq rsync pkg-config make curl unzip ffmpeg \
+          libwayland-dev libxcb1-dev libxkbcommon-dev libfontconfig1-dev \
+          libharfbuzz-dev libfreetype-dev libfribidi-dev libicu-dev \
+          libglu1-mesa-dev libcairo2-dev libpng-dev libexif-dev zlib1g-dev
+        clang-20 --version | head -1
+        vulkaninfo --summary 2>/dev/null | grep -E 'deviceName|deviceType' || true
+
+    # Cache ONLY the third-party tools the skill's installer fetched from
+    # their original publishers (~/.3d-what-if-shorts). Never the skill.
+    - name: Cache downloaded tools
+      uses: actions/cache@v6
+      with:
+        path: |
+          ~/.3d-what-if-shorts/.owner
+          ~/.3d-what-if-shorts/blood
+          ~/.3d-what-if-shorts/sdk
+          ~/.3d-what-if-shorts/packages
+          ~/.3d-what-if-shorts/oidn
+          ~/.3d-what-if-shorts/wgpu
+          ~/.3d-what-if-shorts/ffmpeg
+        key: tools-v1-ubuntu2404-clang20-${{ env.SKILL_SHA256 }}
+
+    - name: Download skill from author's link, verify, patch for CPU CI
+      shell: bash
+      run: |
+        set -euo pipefail
+        curl -fsSL --retry 3 -o "$RUNNER_TEMP/skill.zip" "$SKILL_URL"
+        echo "$SKILL_SHA256  $RUNNER_TEMP/skill.zip" | sha256sum -c -
+        mkdir -p "$HOME/skill-src"
+        unzip -q -o "$RUNNER_TEMP/skill.zip" -d "$HOME/skill-src"
+        skill=$(find "$HOME/skill-src" -maxdepth 2 -name SKILL.md -printf '%h\n' | head -1)
+        test -n "$skill"
+        printf 'x' > /tmp/embed-probe.bin
+        python3 ci/patch_skill.py "$skill"
+        icd=$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -1)
+        {
+          echo "SKILL_DIR=$skill"
+          echo "CC=clang-20"
+          echo "CXX=clang++-20"
+          echo "BLOOD_CC=clang-20"
+          echo "VK_ICD_FILENAMES=$icd"
+          echo "WGPU_ALLOW_UNDERLYING_NONCOMPLIANT_ADAPTER=1"
+        } >> "$GITHUB_ENV"
+
+    - name: Doctor, install tools (skill's own hash-checked setup), doctor
+      shell: bash
+      run: |
+        set -euo pipefail
+        export CC=clang-20 BLOOD_CC=clang-20
+        export VK_ICD_FILENAMES=$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -1)
+        export WGPU_ALLOW_UNDERLYING_NONCOMPLIANT_ADAPTER=1
+        "$SKILL_DIR/scripts/doctor.sh" || true
+        "$SKILL_DIR/scripts/install.sh" --yes
+        "$SKILL_DIR/scripts/doctor.sh"
